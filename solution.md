@@ -70,3 +70,12 @@
 - as a native TS developer this confused me a bit since python is a blocking language and fastapi not
 - fastapi then should work as you expect it in TS Servers like Nest.js but as the place_order function some things are not async
 - therefore I am still not sure if the solution using the executor is a best practice in fastapi, because the documentation then suggests to just not use async methods
+
+### Bonus
+- the docker container seems to work fine
+- I added an example github workflow but honestly I didn't try it out, because I don't have a runner at hand
+- About the system requirement (very high level): 
+  - so importantly is to seperate work for the API from the updates. We can achieve this with a worker that handles connections and updates
+  - this we should most likely work with a message queue which handles actions based on the incoming information
+  - this can be handled by a worker or the api receives push events through endpoints
+  - moreover it maybe would be nice (depending on the action) to separate the process in another service and communicate through shared state (redis,persistent) and message queues
