@@ -3,3 +3,5 @@ pytest
 pytest-cov
 pre-commit
 requests
+anyio<4
+httpx<0.24

@@ -1,35 +1,20 @@
-from typing import Optional
+import asyncio
+from typing import Annotated
 
-from fastapi import FastAPI
-from pydantic import BaseModel, Field, condecimal, conint, constr, root_validator
+from fastapi import Depends, FastAPI, HTTPException, Query
+from sqlmodel import Session, select
 
-from app.types import Order, OrderSide, OrderType
+from app.database import create_db_and_tables, get_session
+from app.types import CreateOrderModel, CreateOrderResponseModel, Order
+from app.worker import order_worker
 
 app = FastAPI()
 
 
-class CreateOrderModel(BaseModel):
-    type_: OrderType = Field(..., alias="type")
-    side: OrderSide
-    instrument: constr(min_length=12, max_length=12)
-    limit_price: Optional[condecimal(decimal_places=2)]
-    quantity: conint(gt=0)
-
-    @root_validator
-    def validator(cls, values: dict):
-        if values.get("type_") == "market" and values.get("limit_price"):
-            raise ValueError(
-                "Providing a `limit_price` is prohibited for type `market`"
-            )
-
-        if values.get("type_") == "limit" and not values.get("limit_price"):
-            raise ValueError("Attribute `limit_price` is required for type `limit`")
-
-        return values
-
-
-class CreateOrderResponseModel(Order):
-    pass
+@app.on_event("startup")
+def on_startup():
+    create_db_and_tables()
+    asyncio.create_task(order_worker())
 
 
 @app.post(
@@ -38,6 +23,33 @@ class CreateOrderResponseModel(Order):
     response_model=CreateOrderResponseModel,
     response_model_by_alias=True,
 )
-async def create_order(model: CreateOrderModel):
-    # TODO: Add your implementation here
-    raise NotImplementedError()
+async def create_order(
+    model: CreateOrderModel, session: Session = Depends(get_session)
+):
+    try:
+        order = Order(
+            type=model.type_,
+            side=model.side,
+            instrument=model.instrument,
+            limit_price=model.limit_price,
+            quantity=model.quantity,
+        )
+        session.add(order)
+        session.commit()
+        session.refresh(order)
+    except:
+        raise HTTPException(
+            status_code=500, detail="Internal server error while placing the order"
+        )
+    return order
+
+
+@app.get("/orders")
+def read_heroes(
+    session: Session = Depends(get_session),
+    offset: int = 0,
+    limit: Annotated[int, Query(le=100)] = 100,
+) -> list[Order]:
+    # TODO: move this to repository or service
+    orders = session.exec(select(Order).offset(offset).limit(limit)).all()
+    return orders

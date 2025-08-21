@@ -1,0 +1,12 @@
+### Post request
+POST http://localhost:8000/orders
+Content-Type: application/json
+
+{
+  "type": "limit",
+  "side": "buy",
+  "instrument": "US0378331005",
+  "quantity": 3,
+  "limit_price": 30.5
+}
+###
